@@ -330,6 +330,7 @@ async function getRunningAppIds() {
 const EMULATOR_DIRS = [
   { source: "CODEX", dir: "users/Public/Documents/Steam/CODEX" },
   { source: "CODEX", dir: "users/steamuser/AppData/Roaming/Steam/CODEX" },
+  { source: "RUNE", dir: "users/Public/Documents/Steam/RUNE" },
   { source: "Goldberg", dir: "users/steamuser/AppData/Roaming/Goldberg SteamEmu Saves" },
   { source: "Goldberg", dir: "users/steamuser/AppData/Roaming/GSE Saves" },
   { source: "EMPRESS", dir: "users/steamuser/AppData/Roaming/EMPRESS" },

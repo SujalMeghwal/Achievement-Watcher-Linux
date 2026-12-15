@@ -54,6 +54,8 @@ module.exports.scan = async (additionalSearch = []) => {
 
         if (dir.includes("CODEX")) {
           game.source = "Codex";
+        } else if (dir.includes("RUNE")){
+          game.source = "RUNE";
         } else if (dir.includes("Goldberg")){
           game.source = "Goldberg";
         } else if (dir.includes("EMPRESS")){
