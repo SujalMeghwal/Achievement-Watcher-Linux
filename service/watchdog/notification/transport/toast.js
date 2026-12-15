@@ -18,7 +18,8 @@ const IN_GAME_DURATION = 12; //s the in-game toast stays up by default
   it only lands in the notification list, so there is no duplicate.
   If the toast can't be shown we fall back to a CRITICAL banner, the only kind GNOME shows over a fullscreen
   window (messageTray.js _updateState), closed by us after the same duration since GNOME never expires it.
-  Nothing is forced over the game when the user turned banners off (Do Not Disturb).
+  Our own toast is not a GNOME banner, so Do Not Disturb does not stop it: it follows the "in-game popup"
+  setting only (DND used to hide it while the sound still played). DND still blocks the CRITICAL fallback banner.
 */
 async function bannersAllowed() {
     try {
@@ -31,8 +32,7 @@ async function bannersAllowed() {
 
 async function shouldShowOverGame(options) {
     if (options.inGamePopup === false) return false;
-    if ((await steamLocal.getRunningAppIds()).size === 0) return false;
-    return await bannersAllowed();
+    return (await steamLocal.getRunningAppIds()).size > 0;
 }
 
 function closeNotification(id) {
@@ -88,7 +88,11 @@ module.exports = async (message, options) => {
     const duration = +options.toast.inGameDuration || IN_GAME_DURATION;
     if (await shouldShowOverGame(options.toast)) {
         debug.log("Game running: in-game toast (bottom-right) + notification list entry");
-        overlay.show(message, { duration, position: options.toast.inGamePosition }, (reason) => {
+        overlay.show(message, { duration, position: options.toast.inGamePosition }, async (reason) => {
+            if (!(await bannersAllowed())) {
+                debug.warn(`In-game toast failed (${reason}); Do Not Disturb is on, so no banner over the game`);
+                return;
+            }
             debug.warn(`In-game toast failed (${reason}): falling back to a GNOME banner over the game`);
             desktopNotification(message, "critical", duration).catch((err) => debug.error(err));
         });
