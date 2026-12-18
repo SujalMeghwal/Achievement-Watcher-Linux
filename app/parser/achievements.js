@@ -106,6 +106,27 @@ module.exports.makeList = async(option, callbackProgress = ()=>{}) => {
       if ( appidList.length > 0) {
         let count = 1;
 
+        const load = async (appid) => {
+          if (appid.data.type === "steamLocal") return steam.getGameDataFromLocal({ root: appid.data.root, accountId: appid.data.accountId, appID: appid.appid, lang: option.achievement.lang, name: appid.data.name });
+          if (appid.data.type === "rpcs3") return { game: await rpcs3.getGameData(appid.data.path) };
+          return { game: await steam.getGameData({appID: appid.appid, lang: option.achievement.lang, key: option.steam.apiKey }) };
+        };
+
+        //Game data is fetched 6 games at a time, achievements are then merged one by one in discovery order
+        const early = new Map();
+        const seen = new Set();
+        const queue = appidList.filter((appid) => !seen.has(String(appid.appid)) && seen.add(String(appid.appid)));
+        let fetched = 0;
+        await Promise.all(Array.from({length: 6}, async () => {
+          let appid;
+          while ((appid = queue.shift())) {
+            const data = load(appid);
+            early.set(appid, data);
+            await data.catch(() => {}); //reported by the loop below
+            callbackProgress(Math.floor((++fetched/appidList.length)*100));
+          }
+        }));
+
         for (let appid of appidList) 
         {
 
@@ -121,12 +142,8 @@ module.exports.makeList = async(option, callbackProgress = ()=>{}) => {
                   game = result.find( elem => elem.appid == appid.appid);
                   isDuplicate = true;
                 }
-                else if (appid.data.type === "steamLocal"){
-                  ({ game, root: localRoot } = await steam.getGameDataFromLocal({ root: appid.data.root, accountId: appid.data.accountId, appID: appid.appid, lang: option.achievement.lang, name: appid.data.name }));
-                }else if (appid.data.type === "rpcs3"){
-                  game = await rpcs3.getGameData(appid.data.path);
-                }else{
-                  game = await steam.getGameData({appID: appid.appid, lang: option.achievement.lang, key: option.steam.apiKey });    
+                else {
+                  ({ game, root: localRoot = null } = await (early.get(appid) || load(appid)));
                 }
 
                 if(!option.achievement.mergeDuplicate && appid.source) game.source = appid.source;
@@ -238,7 +255,7 @@ module.exports.makeList = async(option, callbackProgress = ()=>{}) => {
               debug.error(`[${appid.appid}] Error parsing local achievements data => ${err} > SKIPPING`);
             }
             
-        callbackProgress(percent);
+        callbackProgress(Math.max(percent, Math.floor((fetched/appidList.length)*100)));
         count = count + 1;
         }
 

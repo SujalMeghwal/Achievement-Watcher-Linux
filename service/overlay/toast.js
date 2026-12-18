@@ -25,7 +25,7 @@ window.addCard = (card) => {
   }
 
   const header = el('div', 'header');
-  header.append(el('span', 'trophy', '\u{1F3C6}'), ' ', el('span', null, card.header));
+  header.append(el('span', null, card.header));
   if (card.progress) header.append(el('span', 'progress', card.progress));
 
   const text = el('div', 'text');

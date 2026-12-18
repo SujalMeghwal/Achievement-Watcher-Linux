@@ -9,6 +9,8 @@ const { getConfig } = require('../../app/util/registry');
 const sse = require("./sse.js");
 const { mydocs } = require("../../app/util/userShellFolder.js");
 const steamLocal = require("../../app/lib/steam-local");
+const EMULATORS = require("../../app/lib/steam-local/emulators.js");
+const debug = require("./util/log.js");
 
 const files = {
   achievement: [
@@ -57,19 +59,13 @@ module.exports.getFolders = async (userDir_file) => {
     }
   ];
 
-  //Same emulators running under Proton: their folders are inside each game's prefix
-  const watchOptions = {
-    CODEX: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[0]] },
-    Goldberg: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[1], files.achievement[0]] },
-    EMPRESS: { recursive: true, filter: /([0-9]+)\/remote\/([0-9]+)/, file: [files.achievement[1]] },
-    SKIDROW: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[5]] },
-    SmartSteamEmu: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[7]] }
-  };
+  //Same emulators running under Proton: their folders are inside each game's prefix (one shared list: emulators.js)
+  const watchOptions = new Map(EMULATORS.map(({ source, filter, files }) => [source, { recursive: true, filter, file: files }]));
   try {
     for (const { source, dir } of await steamLocal.getEmulatorDirsInPrefixes()) {
-      if (watchOptions[source]) steamEmu.push({ dir, options: watchOptions[source] });
+      steamEmu.push({ dir, options: watchOptions.get(source) });
     }
-  } catch { /* no Steam / no prefix */ }
+  } catch (err) { debug.warn(`Proton prefixes: ${err}`); }
 
   // Optionally, let user add folders in config
   const userFolders = await getConfig('steam_search_folders.json');

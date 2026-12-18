@@ -7,7 +7,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8bN0RHehxwM+NantiQEoMGefMcuLhhUiisPMRn1ajz0='; style-src 'self' 'unsafe-inline';  font-src 'self'; media-src 'self' file:; img-src 'self' file: data: https://*; connect-src 'self' https://api.steampowered.com ws://localhost:8082";>
     <link rel="stylesheet" href="../resources/css/normalize.css" type="text/css" integrity="sha384-M86HUGbBFILBBZ9ykMAbT3nVb0+2C7yZlF8X2CiKNpDOQjKroMJqIeGZ/Le8N2Qp"/>
     <link rel="stylesheet" href="../resources/css/fontawesome.css" type="text/css" integrity="sha384-2eY9+teNzWBWcmh0K64vzjextrtROU9j9jhkDq4CbtWLeu7dygpWIg5eyTCcynyX"/>
-    <link rel="stylesheet" href="../resources/css/app.css" type="text/css" integrity="sha384-jFkGIAM0cwkCw4W/sobuQ258L8xCCdPgGiZSVlWmlG35HNyWtORaloyyTX1h+uXM"/>
+    <link rel="stylesheet" href="../resources/css/app.css" type="text/css" integrity="sha384-yuR38rLRtCNIEFKhy6Ip85F2bkL84agI5DzlnGnOKYZTYdjfZtj7r6pXhCp785E6"/>
     <link rel="stylesheet" href="../locale/override.css" type="text/css" integrity="sha384-DoQAH1c7MrllKwUMYMKpWKntZYwfEdH6+swnxj8lP0pMRPvBA8dkldNAM64csxJt"/>
   </head>
   <body>
@@ -31,25 +31,27 @@
             </div>
             <div class="stats">
               <ul>
-                <li><i class="fas fa-trophy"></i> <span class="data">0</span> <span></span></li>
-                <li><i class="fas fa-gamepad"></i> <span class="data">0</span> <span></span></li>
-                <li><i class="fas fa-cookie-bite"></i> <span class="data">0</span>% <span></span></li>
+                <li><span class="data">0</span> <span></span></li>
+                <li><span class="data">0</span> <span></span></li>
+                <li><span class="data">0</span>% <span></span></li>
               </ul>
             </div>
           </div>
         </div>
         
-        <div id="sort-box">
-              <div class="alpha sort"><i class="fas fa-sort-alpha-down"></i></div> 
-              <div class="percentage sort"><i class="fas fa-sort-numeric-down"></i><i class="fas fa-percent"></i></div>
-              <div class="time sort"><i class="fas fa-sort-numeric-down"></i><i class="far fa-clock"></i></div>
-        </div>
-        
-        <div id="search-bar">
-           <div class="wrapper">
-             <i class="fas fa-search"></i>
-             <input type="search" placeholder="">
-           </div>
+        <div id="toolbar">
+          <div id="search-bar">
+             <div class="wrapper">
+               <i class="fas fa-search"></i>
+               <input type="search" placeholder="Search games" aria-label="Search games">
+             </div>
+          </div>
+
+          <div id="sort-box">
+             <div class="alpha sort">Name</div>
+             <div class="percentage sort">Completion</div>
+             <div class="time sort">Last unlock</div>
+          </div>
         </div>
 
         <div id="game-list">
@@ -75,35 +77,38 @@
         <div class="wrapper">
         
             <div class="header">
+              <div class="backButton" id="btn-previous" tabindex="0"></div>
               <div class="title"><div class="icon"></div><span></span></div>
-              <div class="stats">
-                <div class="counter" data-count="0" data-max="0" data-percent="0"><i class="fas fa-trophy"></i></div>
+              <div class="notches"></div>
+              <div class="meta">
+                <div class="stats">
+                  <div class="counter" data-count="0" data-max="0" data-percent="0"><i class="fas fa-trophy"></i></div>
+                </div>
+                <div class="trophy">
+                  <ol>
+                    <li class="platinum"><i class="fas fa-trophy"></i> <span>0</span></li>
+                    <li class="gold"><i class="fas fa-trophy"></i> <span>0</span></li>
+                    <li class="silver"><i class="fas fa-trophy"></i> <span>0</span></li>
+                    <li class="bronze"><i class="fas fa-trophy"></i> <span>0</span></li>
+                  </ol>
+                </div>
+                <div class="playtime">
+                  <i class="fas fa-stopwatch"></i> <span></span>
+                </div>
+                <div class="lastplayed">
+                  <i class="fas fa-calendar-alt"></i> <span></span>
+                </div>
               </div>
-              <div class="trophy">
-                <ol>
-                  <li class="platinum"><i class="fas fa-trophy"></i> <span>0</span></li>
-                  <li class="gold"><i class="fas fa-trophy"></i> <span>0</span></li>
-                  <li class="silver"><i class="fas fa-trophy"></i> <span>0</span></li>
-                  <li class="bronze"><i class="fas fa-trophy"></i> <span>0</span></li>
-                </ol>  
-              </div>
-              <div class="playtime">
-                <i class="fas fa-stopwatch"></i> <span></span>
-              </div>
-              <div class="lastplayed">
-                <i class="fas fa-calendar-alt"></i> <span></span>
-              </div>
-              <div class="backButton" id="btn-previous"></div>
             </div>
-            
+
             <div class="achievements">
             
                <div id="unlock" class="achievement-list active">
                 <div class="header">
                   <span class="title" data-count="0"><i class="fas fa-unlock"></i> <span></span></span>
                   <span class="sort-ach">
-                    <div class="percentage sort"><i class="fas fa-sort-numeric-down"></i><i class="fas fa-percent"></i></div>     
-                    <div class="time sort"><i class="fas fa-sort-numeric-down"></i><i class="far fa-clock"></i></div>
+                    <div class="percentage sort" title="Sort by rarity"><i class="fas fa-sort-numeric-down"></i> <i class="fas fa-percent"></i></div>
+                    <div class="time sort" title="Sort by unlock date"><i class="fas fa-sort-numeric-down"></i> <i class="far fa-clock"></i></div>
                   </span>
                   <span class="toggle"><i class="fas fa-chevron-right"></i></span>
                 </div>
@@ -114,6 +119,7 @@
               <div id="lock" class="achievement-list active">
                 <div class="header">
                   <span class="title" data-count="0"><i class="fas fa-lock"></i> <span></span></span>
+                  <span class="hint">Blurred to avoid spoilers, click one to read it</span>
                   <span class="sort-ach">
                     <div class="percentage sort"><i class="fas fa-sort-numeric-down"></i><i class="fas fa-percent"></i></div>
                   </span>
@@ -344,6 +350,13 @@
                <div id="wrap-dirlist">
                 <ul id="dirlist"></ul>
                 <div class="loading-overlay"><div class="wrap"><i class="fas fa-spinner fa-spin"></i></div></div>
+               </div>
+
+               <div class="title linux-only"><i class="fas fa-box"></i> <span>Game folders outside Steam</span></div>
+               <div class="linux-only">
+                 <p class="note">For sandbox launchers, Heroic, Lutris or plain Wine: add the folder that holds their prefixes. Applies within 10 seconds</p>
+                 <ul id="prefixdirs"></ul>
+                 <div id="addPrefixDir" class="btn"><i class="fas fa-folder-plus"></i> <span>Add folder</span></div>
                </div>
 
              </section>
@@ -797,6 +810,18 @@
                         </div>
                       </li>
 
+                     <li class="hasHelper">
+                        <div class="left"><i class="fas fa-user-secret"></i> <span>Spoiler guard</span></div>
+                        <div class="right">
+                          <select autocomplete="off" id="option_spoilerGuard">
+                            <option value="all" selected>Blur names and text</option>
+                            <option value="description">Blur text only</option>
+                            <option value="off">Off</option>
+                          </select>
+                        </div>
+                        <div class="help">Locked achievements stay blurred until you click them</div>
+                      </li>
+
                   </ul>
                 </div>
              </section>
@@ -822,9 +847,10 @@
 <script src="../components/register.js" type="module" integrity="sha384-65zusk6R8b3JqJdnOJSVH0bu/m2JPDzNmOYckmw+qctZ8MiYh6Cde5i/tHXdptmZ"></script>
 <script src="../ui/sort.js" type="text/javascript" integrity="sha384-OemRpAVEKBZekZcm+6OneJRXetRrm99HejKRfpqCpNXl86dliv/VjUZYFJqQ/Hfr"></script>
 <script src="../ui/search.js" type="text/javascript" integrity="sha384-PVnICSZYND/0+MCn4JyVdJKJta3zWicWChrQSDIXWpYXMp7f/QYf+RQyZ5I/Zq3N"></script> 
-<script src="../ui/game.js" type="text/javascript" integrity="sha384-C23VymmvXCgr+bQhSW3ZpfjEl2jUrz7XWjztppbOHDq9QHzfYXMe1s/ZhSVYlEhL"></script>
+<script src="../ui/game.js" type="text/javascript" integrity="sha384-44IpIYCI+isiPTWIlWuU96zlNXCXkSCBkkn6gvkMQEhOPFhWSeofUjgpmt2Xk74d"></script>
 <script src="../ui/refresh.js" type="text/javascript" integrity="sha384-XGFTMjyKf6Shj0zP9ZRFLAmuJcsN+y91uPGXclQuI7HPF1d92RSwCqaW+7nsi0y1"></script>
+<script src="../ui/folders.js" type="text/javascript" integrity="sha384-ZX/nnRNAUYPwl+3ndiOvdK1r3nXVxTqW+KqPWWd20ZR1+FIH08mQqd/RLNm+qDmU"></script>
 <script src="../ui/settings.js" type="text/javascript" integrity="sha384-RKNwx/vabcCNKvNl6B+L9T3xAIz3CmvtYkUH6tI8sMQAj/bC7fgOysSXolp6h0rs"></script>
-<script src="../app.js" type="text/javascript" integrity="sha384-wMVk80CFBNswPPHXxWpY/i97msIQAacxto9Dab68q41+UJfdeVNX9z+sJyGR9r0r"></script>     
+<script src="../app.js" type="text/javascript" integrity="sha384-bDxZDKBmTu9G9J39g7Qc0HLq104N007nOvffhuxyUgyblTJ3mWDT/BNiGF07rg8p"></script>     
   </body>
 </html>

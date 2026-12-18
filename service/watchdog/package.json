@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node watchdog.js",
-    "test": "node test/run.js && node test/parse.js && node test/websocket.js && node test/process.js",
+    "test": "node test/run.js && node test/parse.js && node test/websocket.js && node test/process.js && node test/emulators.js",
+    "doctor": "node doctor.js",
     "clean": "npm prune --omit=dev",
     "postinstall": "patch-package"
   },

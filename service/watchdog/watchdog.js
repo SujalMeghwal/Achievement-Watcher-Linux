@@ -3,6 +3,7 @@
 const instance = new (require('single-instance'))('Achievement Watchdog');
 const { spawn } = require("child_process");
 const path = require('path');
+const nodeFs = require('fs/promises');
 const watch = require('node-watch');
 const processes = require('./util/process.js');
 const websocket = require("./websocket.js");
@@ -25,11 +26,17 @@ const cfg_file = {
 
 const now = () => Math.floor(Date.now() / 1000);
 
+const RESCAN = 10 * 1000; //ms between looks for new game folders
+const DEBOUNCE = 150; //ms of quiet before a save file is read: emulators often write it several times in a row
+const CATCH_UP = 5 * 60; //s: unlocks this recent are still announced when a game's folder shows up for the first time
+
 var app = {
   cache : [],
   options : {},
   watcher: [],
-  ticks: new Map(), //achievement file -> last time it was processed (spamming protection)
+  timers: new Map(), //achievement file -> pending debounce
+  queues: new Map(), //achievement file -> its processing chain (never two reads of one file at once)
+  warming: Promise.resolve(), //background loading of game schemas and icons
   unknownRunning: new Set(), //appids we can't tell are running (warned once)
   start: async function() {
    try{
@@ -47,7 +54,7 @@ var app = {
         self.watcher[0] = watch(cfg_file.option, function(evt, name) {
               if (evt === "update") {
                 debug.log("option file change detected -> reloading");
-                self.watcher.forEach( (watcher) => watcher.close() );
+                self.watcher.forEach( (watcher) => watcher?.close() );
                 self.watcher = [];
                 self.start();
               }
@@ -72,7 +79,7 @@ var app = {
 
      //A game launched for the first time creates its emulator folder (in its Proton prefix) then: pick it up
      clearInterval(self.rescanTimer);
-     self.rescanTimer = setInterval(() => self.watchFolders().catch((err) => debug.error(err)), 30 * 1000);
+     self.rescanTimer = setInterval(() => self.watchFolders({ catchUp: true }).catch((err) => debug.error(err)), RESCAN);
 
     }catch(err){
       debug.error(err);
@@ -80,18 +87,48 @@ var app = {
       process.exit();
     }
   },
-  watchFolders: async function () {
+  watchFolders: async function ({ catchUp = false } = {}) {
      const self = this;
      for (let folder of await monitor.getFolders(cfg_file.userDir)) {
         try{
-          if (!self.watchedDirs.has(folder.dir) && await fs.exists(folder.dir)) {
-            self.watchedDirs.add(folder.dir);
-            self.watch(self.watcher.length || 1, folder.dir, folder.options);
-          }
+          //Real path: two routes to one folder (symlinked compatdata) must not announce every unlock twice
+          const dir = await nodeFs.realpath(folder.dir).catch(() => null);
+          if (!dir || self.watchedDirs.has(dir)) continue;
+          self.watchedDirs.add(dir);
+          self.watch(dir, folder.options);
+          if (catchUp) await self.catchUp(dir, folder.options);
+          self.warmFolder(dir, folder.options);
         }catch(err){
           debug.log(err);
         }
      }
+  },
+  //A folder found while running (first launch of a game): it may already hold an unlock from seconds ago
+  catchUp: async function (dir, options) {
+     for (const entry of await nodeFs.readdir(dir, { recursive: true }).catch(() => [])) {
+        if (!options.file.includes(path.basename(entry))) continue;
+        const file = path.join(dir, entry);
+        const age = Date.now() - (await nodeFs.stat(file)).mtimeMs;
+        if (age < CATCH_UP * 1000) this.enqueue(file, options, CATCH_UP);
+     }
+  },
+  //Load the games found in a folder before they unlock anything, so the popup doesn't wait on the network
+  warmFolder: async function (dir, options) {
+     const ids = options.appid ? [`${options.appid}`]
+       : (await nodeFs.readdir(dir).catch(() => [])).filter((name) => /^[0-9]+$/.test(name));
+     for (const appid of ids) this.warm(appid);
+  },
+  warm: function (appid) {
+     const self = this;
+     if (+appid > 0x7FFFFFFF) return; //non-Steam shortcut id, there is no game to look up
+     self.warming = self.warming.then(async () => {
+        const game = await self.load(appid);
+        if (self.options.notification_advanced?.iconPrefetch === false) return;
+        const icons = game.achievement.list.map((ach) => ach.icon).filter((icon) => /^https?:/.test(icon || ""));
+        for (let i = 0; i < icons.length; i += 6) {
+           await Promise.all(icons.slice(i, i + 6).map((icon) => steam.fetchIcon(icon, game.appid)));
+        }
+     }).catch((err) => debug.warn(`Preload ${appid}: ${err}`));
   },
   isRunning: async function (game, options) {
     const self = this;
@@ -107,27 +144,32 @@ var app = {
     }
     return true;
   },
-  watch: function (i, dir, options) {
+  watch: function (dir, options) {
     let self = this;
     debug.log(`Monitoring ach change in "${dir}" ...`);
 
-    self.watcher[i] = watch(dir, {recursive: options.recursive, filter: options.filter}, async function(evt, name) {
-      try{
-
-        if (evt !== "update") return;
-
-        const currentTime = Date.now();
-        const fileLastModified = (await fs.stats(name)).mtimeMs || 0;
-        if ( (currentTime - fileLastModified) > 1000) return;
-
-        let filePath = path.parse(name);
-        if (!options.file.some(file => file == filePath.base)) return;
-
+    const watcher = watch(dir, {recursive: options.recursive, filter: options.filter}, function(evt, name) {
+      if (evt !== "update" || !options.file.includes(path.basename(name))) return;
+      clearTimeout(self.timers.get(name));
+      self.timers.set(name, setTimeout(() => self.enqueue(name, options), DEBOUNCE));
+    });
+    watcher.on("error", (err) => {
+      debug.warn(`Watch "${dir}": ${err}`);
+      self.watchedDirs.delete(dir); //picked up again by the next rescan
+    });
+    self.watcher.push(watcher);
+  },
+  enqueue: function (name, options, maxAge) {
+    const chain = (this.queues.get(name) || Promise.resolve())
+      .then(() => this.process(name, options, maxAge))
+      .catch((err) => debug.warn(err));
+    this.queues.set(name, chain);
+  },
+  //maxAge (s) is set when catching up on a folder we weren't watching yet
+  process: async function (name, options, maxAge) {
+        let self = this;
+        const filePath = path.parse(name);
         debug.log("achievement file change detected");
-
-        //Per file: an emulator may write the same file several times for one unlock, other games must not be skipped
-        if (currentTime - (self.ticks.get(name) || 0) <= self.options.notification_advanced.tick) throw "Spamming protection is enabled > SKIPPING";
-        self.ticks.set(name, currentTime);
 
         let appID;
         try{
@@ -176,9 +218,11 @@ var app = {
 
                 if (!previous.Achieved && achievements[i].Achieved) {
 
+                  if (maxAge && !+achievements[i].UnlockTime) continue; //no time in the file: can't tell it's new
+
                   if (!achievements[i].UnlockTime || achievements[i].UnlockTime == 0) achievements[i].UnlockTime = now();
                   let elapsedTime = now() - achievements[i].UnlockTime;
-                  if (options.disableCheckTimestamp || (elapsedTime >= 0 && elapsedTime <= self.options.notification_advanced.timeTreshold)) {
+                  if (options.disableCheckTimestamp || (elapsedTime >= 0 && elapsedTime <= (maxAge || self.options.notification_advanced.timeTreshold))) {
 
                     debug.log("Unlocked:"+ ach.displayName);
                     self.runAction(appID, game, ach, achievements[i].UnlockTime);
@@ -231,11 +275,6 @@ var app = {
           }
         }
         await track.save(appID,achievements);
-
-      }catch(err){
-        debug.warn(err);
-      }
-    });
   },
   //User's "run on unlock" program (Settings > Advanced), with the achievement in its environment
   runAction: async function(appID, game, ach, time){
@@ -285,6 +324,7 @@ var app = {
   onSession: async function(event, appid, session){
     const self = this;
     debug.log(`[Steam] session ${event}: ${appid}`);
+    if (event === "start") self.warm(appid);
     if (!self.options.notification?.playtime || event !== "stop" || session.duration < 60) return;
     try {
       const game = await self.load(appid);

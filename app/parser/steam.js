@@ -32,7 +32,7 @@ module.exports.scan = async (additionalSearch = []) => {
 
     //Emulators running under Proton write inside the game's prefix
     try {
-      search = search.concat((await steamLocal.getEmulatorDirsInPrefixes()).map(({ dir }) => dir));
+      search = search.concat((await steamLocal.getEmulatorDirsInPrefixes()).map(({ dir }) => glob.escapePath(dir)));
     } catch { /* no Steam */ }
 
     const userFolders = await getConfig('steam_search_folders.json');

@@ -99,15 +99,18 @@ var app = {
 
         (portrait) ? $("#game-list").addClass("view-portrait") : $("#game-list").removeClass("view-portrait");
              
+        const { unlocked, total } = list[game].achievement;
+        const art = (portrait && list[game].img.portrait) || list[game].img.header;
+
         let template = `
             <li>
-                <div class="game-box" data-index="${game}" data-appid="${esc(list[game].appid)}" data-time="${(timeMostRecent > 0) ? timeMostRecent : 0}" ${(list[game].system) ? `data-system="${list[game].system}"` : ''}>
+                <div class="game-box${unlocked === total ? " perfect" : ""}" tabindex="0" data-index="${game}" data-appid="${esc(list[game].appid)}" data-time="${(timeMostRecent > 0) ? timeMostRecent : 0}" ${(list[game].system) ? `data-system="${list[game].system}"` : ''}>
                   <div class="loading-overlay"><div class="content"><i class="fas fa-spinner fa-spin"></i></div></div>
-                  ${(portrait && list[game].img.portrait) ? `<div class="header glow" style="background: url('${esc(cssUrl(list[game].img.portrait))}');">` : `<div class="header" style="background: url('${esc(cssUrl(list[game].img.header))}');">`}
-                  </div>
+                  <div class="header" style="background: url('${esc(cssUrl(art))}');"></div>
                   <div class="info">
                        <div class="title">${esc(list[game].name)}</div>
-                       <div class="progressBar" data-percent="${progress}"><span class="meter" style="width:${progress}%"></span></div>
+                       <div class="count"><span>${unlocked} of ${total}</span><span>${progress}%</span></div>
+                       <div class="progressBar notches${total > 80 ? " dense" : ""}" data-percent="${progress}" style="--u:${unlocked};--n:${total || 1}"></div>
                        ${(list[game].source) ? `<div class="source">${esc(list[game].source)}</div>`: ''}
                   </div>
                 </div>
@@ -145,6 +148,7 @@ var app = {
       }
 
       $("#game-list .game-box").click(function(){ self.onGameBoxClick($(this),list) });
+      $("#game-list .game-box").keydown(function(e){ if (e.key === "Enter") $(this).trigger("click") });
       
       $("#game-list .game-box").contextmenu(function(e) { 
          e.preventDefault();
@@ -316,9 +320,13 @@ var app = {
               $("#achievement .wrapper > .header").removeAttr("data-system");
             }
             
-            if(game.img.icon) {
-              $("#achievement .wrapper > .header .title .icon").css("background",`url('${cssUrl(game.img.icon)}')`);
-            }
+            $("#achievement .wrapper > .header .title .icon")
+              .toggle(Boolean(game.img.icon) || game.system === "playstation")
+              .css("background", game.img.icon ? `url('${cssUrl(game.img.icon)}')` : "");
+
+            $("#achievement .wrapper > .header > .notches")
+              .toggleClass("dense", game.achievement.total > 80)
+              .attr("style", `--u:${game.achievement.unlocked};--n:${game.achievement.total || 1}`);
 
             $("#achievement .wrapper > .header .title span").text(game.name);
             $("#achievement .wrapper > .header .stats .counter").attr("data-count",game.achievement.unlocked).attr("data-max",game.achievement.total).attr("data-percent",self.find(".progressBar").data("percent"));
@@ -369,16 +377,14 @@ var app = {
 
                 const percent = (achievement.MaxProgress > 0) ? Math.floor((achievement.CurProgress / achievement.MaxProgress ) * 100) : '0';
                 
+                const guard = achievement.Achieved ? "off" : app.config.achievement.spoilerGuard;
+                const veil = (guard === "off") ? "" : ` veiled veiled-${guard}" tabindex="0`;
+
                 let template = `
                 <li>
                       
-                         <div class="achievement" data-name="${esc(achievement.name)}" data-index="${i}">
+                         <div class="achievement${veil}" data-name="${esc(achievement.name)}" data-index="${i}">
                             <div class="box">
-                              <div class="glow mask contain">
-                                  <div class="glow mask ray ">
-                                    <div class="glow fx"></div>
-                                  </div>
-                              </div>
                               <div class="icon" style="background: url('${esc(cssUrl(achievement.Achieved ? achievement.icon : achievement.icongray))}');"></div>
                             </div>
                             <div class="content">
@@ -388,11 +394,11 @@ var app = {
                                 <span class="meter" style="width:${percent}%"></span></div>
                             </div>
                             <div class="stats">
-                              <div class="time" data-time="${achievement.UnlockTime}"><i class="fas fa-clock"></i> 
+                              <div class="time" data-time="${achievement.UnlockTime}">
                                 <span>${moment.unix(achievement.UnlockTime).format('L LT')}</span>
                                 <span>${moment.unix(achievement.UnlockTime).fromNow()}</span>
                               </div>
-                              <div class="community"><i class="fab fa-steam"></i> <span class="data">--</span>% ${$("#achievement .achievements").data("lang-globalStat")}</div>
+                              <div class="community"><span class="data">--</span>% ${$("#achievement .achievements").data("lang-globalStat")}</div>
                             </div>
                         </div> 
                       
@@ -431,13 +437,15 @@ var app = {
               let template = `
               <li>
                 <div class="notice">
-                  <p>${$("#unlock").data("lang-noneUnlocked")} <i class="fas fa-frown-open"></i> ${$("#unlock").data("lang-play")}</p>
-                  <p>Steam saves your progress locally once the game has been launched at least once with Steam online.</p>
+                  <p>${$("#unlock").data("lang-noneUnlocked")} ${$("#unlock").data("lang-play")}</p>
+                  <p>They appear here as the game records them</p>
                   </div>
               </li>`;
               unlock.append(template);
             } 
             
+            $("#lock .header .hint").toggleClass("show", count_locked > 0 && app.config.achievement.spoilerGuard !== "off");
+
             if ( count_locked == 0 ) {
               $("#lock").hide();
             } else {

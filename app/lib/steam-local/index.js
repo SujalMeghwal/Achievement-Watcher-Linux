@@ -18,6 +18,8 @@ const path = require("path");
 const https = require("https");
 const { pathToFileURL } = require("url");
 const { parseBinary, parseText, getKey } = require("./kv.js");
+const EMULATORS = require("./emulators.js");
+const prefixFolders = require("./prefixes.js");
 
 const STEAMID64_BASE = 76561197960265728n;
 const CDN = "https://cdn.akamai.steamstatic.com";
@@ -325,27 +327,15 @@ async function getRunningAppIds() {
 
 /*
   Steam emulators write their achievement files in Windows locations. Under Proton those live inside
-  the game's prefix: <library>/steamapps/compatdata/<appid or non-Steam shortcut id>/pfx/drive_c
+  the game's prefix: <library>/steamapps/compatdata/<appid or non-Steam shortcut id>/pfx/drive_c,
+  or below a folder the user added (see prefixes.js). Which files they write: emulators.js
 */
-const EMULATOR_DIRS = [
-  { source: "CODEX", dir: "users/Public/Documents/Steam/CODEX" },
-  { source: "CODEX", dir: "users/steamuser/AppData/Roaming/Steam/CODEX" },
-  { source: "RUNE", dir: "users/Public/Documents/Steam/RUNE" },
-  { source: "Goldberg", dir: "users/steamuser/AppData/Roaming/Goldberg SteamEmu Saves" },
-  { source: "Goldberg", dir: "users/steamuser/AppData/Roaming/GSE Saves" },
-  { source: "EMPRESS", dir: "users/steamuser/AppData/Roaming/EMPRESS" },
-  { source: "EMPRESS", dir: "users/Public/Documents/EMPRESS" },
-  { source: "SKIDROW", dir: "users/steamuser/AppData/Local/SKIDROW" },
-  { source: "SKIDROW", dir: "users/steamuser/Documents/SkidRow" },
-  { source: "SmartSteamEmu", dir: "users/steamuser/AppData/Roaming/SmartSteamEmu" },
-  { source: "CreamAPI", dir: "users/steamuser/AppData/Roaming/CreamAPI" }
-];
 
-//Async and in parallel: libraries often sit on slow disks (NTFS, USB) and the watchdog rescans every 30s
+//Async and in parallel: libraries often sit on slow disks (NTFS, USB) and the watchdog rescans every few seconds
 const isDir = (dir) => fsp.stat(dir).then(s => s.isDirectory(), () => false);
 
 async function getProtonPrefixes() {
-  const prefixes = [];
+  const prefixes = await prefixFolders.findDriveC(await prefixFolders.getFolders());
   for (const root of findSteamRoots()) {
     for (const lib of await getLibraries(root)) {
       const compat = path.join(lib, "steamapps/compatdata");
@@ -358,12 +348,15 @@ async function getProtonPrefixes() {
       prefixes.push(...found.filter(Boolean));
     }
   }
-  return [...new Set(prefixes)];
+  //A compatdata entry can be a symlink to a sandbox prefix: keep one, or every unlock would pop twice
+  const real = await Promise.all(prefixes.map((dir) => fsp.realpath(dir).catch(() => dir)));
+  return [...new Set(real)];
 }
 
 //Existing emulator save folders inside Proton prefixes: [{ source, dir }]
 async function getEmulatorDirsInPrefixes() {
-  const candidates = (await getProtonPrefixes()).flatMap(driveC => EMULATOR_DIRS.map(emu => ({ source: emu.source, dir: path.join(driveC, emu.dir) })));
+  const candidates = (await getProtonPrefixes()).flatMap(driveC =>
+    EMULATORS.flatMap(emu => emu.prefixDirs.map(dir => ({ source: emu.source, dir: path.join(driveC, dir) }))));
   const exists = await Promise.all(candidates.map(({ dir }) => isDir(dir)));
   return candidates.filter((_, i) => exists[i]);
 }
@@ -388,13 +381,13 @@ function getJson(url) {
 }
 
 async function fetchSchemaKeyless(appid, lang = "english") {
-  const list = (await getJson(`https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/?appid=${appid}&language=${encodeURIComponent(lang)}`))?.response?.achievements || [];
+  const [list, name] = await Promise.all([
+    getJson(`https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/?appid=${appid}&language=${encodeURIComponent(lang)}`)
+      .then((res) => res?.response?.achievements || []),
+    getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`)
+      .then((res) => res?.[appid]?.data?.name || null, () => null) //the name is optional
+  ]);
   if (list.length === 0) throw new Error("Schema doesn't have any achievement");
-
-  let name = null;
-  try {
-    name = (await getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`))?.[appid]?.data?.name || null;
-  } catch { /* name is optional */ }
 
   return {
     name: name || `Steam App ${appid}`,

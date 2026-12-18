@@ -6,6 +6,8 @@ const prefetch = require("./prefetch.js");
 const { broadcast } = require("../websocket.js");
 const debug = require("../util/log.js");
 
+const ICON_WAIT = 700; //ms: a slow download must not hold the popup back, the app icon is shown instead
+
 /*
   option: {
     notify, prefetch, gntpLabel,
@@ -56,7 +58,13 @@ module.exports = async (message, option = {}) => {
 
 		if (options.prefetch && message.icon && /^https?:/.test(message.icon)) {
 			debug.log(`Prefetching...`);
-			message.icon = await prefetch(message.icon,message.appid);
+			const remote = message.icon;
+			let timer;
+			message.icon = await Promise.race([
+				prefetch(remote, message.appid),
+				new Promise((resolve) => { timer = setTimeout(resolve, ICON_WAIT, remote); })
+			]);
+			clearTimeout(timer);
 		}
 
 		if (options.transport.toast){

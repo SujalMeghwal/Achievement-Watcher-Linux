@@ -58,6 +58,18 @@ function getSteamGlobalStat(appid) {
         }).scrollTop(0);
     });
     
+    //Spoiler guard: one click (or Enter) uncovers one locked achievement
+    $("#lock").on("click keydown", ".achievement.veiled", function(e){
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        $(this).removeClass("veiled veiled-all veiled-description").removeAttr("tabindex");
+    });
+
+    $("#btn-previous").keydown(function(e){ if (e.key === "Enter") $(this).trigger("click") });
+    $(document).keydown(function(e){
+        if (e.key === "Escape" && $("#achievement").is(":visible") && !$("#settings").is(":visible")) $("#btn-previous").trigger("click");
+    });
+
     $("#btn-scrollup").click(function(){
         let self = $(this);
         self.css("pointer-events","none");

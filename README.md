@@ -5,10 +5,20 @@ Your Steam achievements on Linux, with unlock times, progress and spoiler-safe h
 ### How it works
 * **Legit Steam, offline.** It reads the files Steam keeps in `appcache/stats` (achievement list, your unlock bits and times). You don't need a Steam Web API key or a public profile, and no third-party server is involved. Native, Flatpak and Snap Steam installs are all detected.
 * **Live notifications.** The watchdog (a systemd user service) watches those files with inotify and notifies only for achievements that unlock while you play. Unlocks that Steam Cloud syncs in from another PC stay silent. Notifications go through libnotify (`notify-send`), and the sound plays through PipeWire or PulseAudio. Click a notification to open the achievement in the app.
-* **Spoiler-safe.** Locked hidden achievements stay hidden until you choose to show them.
+* **Spoiler-safe.** Locked hidden achievements stay hidden, and every locked one is blurred until you click it (Settings > General > Spoiler guard).
 * **Progress milestones.** Achievements tied to a stat notify you at 25 / 50 / 75 %.
 * **Session summary (optional).** When you quit a Steam game, it shows the time played and the achievements you earned.
-* Steam emulator sources (Goldberg, CODEX, EMPRESS, SKIDROW...) are supported, including when the game runs under Proton as a non-Steam shortcut. Their save folders are found inside each Proton prefix (`steamapps/compatdata/<id>/pfx`), and new ones are picked up within 30 seconds. Achievement names and icons come from Steam's public `IPlayerService/GetGameAchievements` endpoint, so you don't need an API key.
+* Steam emulator sources (Goldberg, CODEX, EMPRESS, SKIDROW...) are supported, including when the game runs under Proton as a non-Steam shortcut. Their save folders are found inside each Proton prefix (`steamapps/compatdata/<id>/pfx`), and new ones are picked up within 10 seconds. Achievement names and icons come from Steam's public `IPlayerService/GetGameAchievements` endpoint, so you don't need an API key.
+
+### Games outside Steam's library
+A sandbox launcher, Heroic, Lutris or plain Wine keeps its prefixes somewhere else. Add the folder that holds them in **Settings > Folders > Game folders outside Steam**. Every `drive_c` up to six levels below it is searched, for example:
+```
+<your folder>/<game>/home/.proton-compatdata/<id>/pfx/drive_c
+<your folder>/<game>/pfx/drive_c
+```
+Symlinks are not followed, and nothing is written into the prefix. A sandbox with no network is fine: Achievement Watcher only reads the files from outside.
+
+No achievement showing up? Run `cd service/watchdog && npm run doctor`. It lists what is watched and warns when a game saves progress but records no achievement. What changed lately: [CHANGELOG.md](CHANGELOG.md).
 
 ### Install (Ubuntu / Debian / Fedora / Arch)
 Requires Node.js >= 22.12 and npm to install, plus `notify-send` (libnotify-bin).

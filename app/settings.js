@@ -42,6 +42,10 @@ module.exports.load = ()=>{
           options.achievement.timeMergeRecentFirst = false;
         }
         
+        if (!["all","description","off"].includes(options.achievement.spoilerGuard)){
+          options.achievement.spoilerGuard = "all";
+        }
+        
         if (typeof options.achievement.hideZero !== "boolean"){
           options.achievement.hideZero = false;
         }
@@ -242,7 +246,8 @@ module.exports.load = ()=>{
             showHidden: false,
             mergeDuplicate: true,
             timeMergeRecentFirst: false,
-            hideZero: false
+            spoilerGuard: "all",
+          hideZero: false
           },
           achievement_source: {
             legitSteam: 1,
