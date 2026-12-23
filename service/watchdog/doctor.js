@@ -58,9 +58,23 @@ async function main() {
         console.log("  no achievement file yet");
         continue;
       }
-      const unlocked = (await monitor.parse(file).catch(() => [])).filter((a) => a.Achieved).length;
+      const listed = await monitor.parse(file).catch(() => []);
+      const unlocked = listed.filter((a) => a.Achieved).length;
       const stats = await savedStats(game);
       console.log(`  unlocked: ${unlocked}, file last written ${when((await exists(file)).mtimeMs)}`);
+
+      //RUNE/CODEX only answer for achievements already in their file. Unreal games read every
+      //achievement before writing one, so a short list makes them drop unlocks.
+      if (KNOWN.has(path.basename(real)) && path.basename(file) === "achievements.ini") {
+        const expected = await steam.loadSteamData(appid, "english")
+          .then((data) => (data.achievement && data.achievement.list ? data.achievement.list.length : 0), () => 0);
+        if (expected > 0 && listed.length < expected) {
+          problems++;
+          console.log(`  WARNING: the file lists ${listed.length} of ${expected} achievements. Some games, such as`);
+          console.log("  Unreal ones, lose unlocks for achievements that are missing from this file.");
+          continue;
+        }
+      }
       if (unlocked === 0 && stats > 0) {
         problems++;
         console.log(`  WARNING: the game saves stats (${stats} above zero) but has recorded no achievement.`);

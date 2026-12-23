@@ -16,5 +16,5 @@
 ### New
 * **Games outside Steam**: sandbox launchers, Heroic, Lutris or plain Wine prefixes (Settings > Folders).
 * **Spoiler guard**: locked achievements are blurred until you click them (Settings > General).
-* **Health check**: `cd service/watchdog && npm run doctor` shows what is watched and why a game may have no achievements. It prints counts only, no spoilers.
+* **Health check**: `cd service/watchdog && npm run doctor` shows what is watched and why a game may have no achievements. It prints counts only, no spoilers. It also warns when an emulator's file lists fewer achievements than the game has, because some games then lose unlocks.
 * **New look**: a quieter dark theme, named sort buttons, a search box that is always there, and a meter with one notch per achievement.
